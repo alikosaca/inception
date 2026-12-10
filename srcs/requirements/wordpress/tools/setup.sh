@@ -6,17 +6,6 @@ DB_PASSWORD=$(cat /run/secrets/db_password)
 WP_ADMIN_PASSWORD=$(cat /run/secrets/wp_admin_password)
 WP_USER_PASSWORD=$(cat /run/secrets/wp_user_password)
 
-# 2. MariaDB hazır olana kadar bekle
-i=0
-until mariadb-admin ping -h "${DB_HOST}" -u "${MYSQL_USER}" -p"${DB_PASSWORD}" --silent; do
-    i=$((i + 1))
-    if [ "$i" -ge 30 ]; then
-        echo "HATA: MariaDB'ye 30 saniye içinde ulaşılamadı" >&2
-        exit 1
-    fi
-    sleep 1
-done
-
 # 3. WordPress kurulu değilse kur
 if [ ! -f /var/www/html/wp-config.php ]; then
 
