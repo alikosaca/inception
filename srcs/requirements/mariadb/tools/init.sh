@@ -1,27 +1,28 @@
 #!/bin/bash
 set -e
 
-# 1. Şifreleri secrets dosyalarından oku
+DATADIR=/var/lib/mysql
+MARKER="${DATADIR}/.inception_initialized"
+
 DB_PASSWORD=$(cat /run/secrets/db_password)
 DB_ROOT_PASSWORD=$(cat /run/secrets/db_root_password)
 
-# 2. Sistem tabloları yoksa oluştur
-if [ ! -d "/var/lib/mysql/mysql" ]; then
-    mariadb-install-db --user=mysql --datadir=/var/lib/mysql > /dev/null
-fi
 
-# 3. WordPress veritabanı yoksa, bootstrap moduyla ilk kurulumu yap
-if [ ! -d "/var/lib/mysql/${MYSQL_DATABASE}" ]; then
+if [ ! -f "${MARKER}" ]; then
+
+    if [ ! -d "${DATADIR}/mysql" ]; then
+        mariadb-install-db --user=mysql --datadir="${DATADIR}" > /dev/null
+    fi
+
     mariadbd --user=mysql --bootstrap <<EOF
-USE mysql;
 FLUSH PRIVILEGES;
 CREATE DATABASE IF NOT EXISTS \`${MYSQL_DATABASE}\`;
 CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
 GRANT ALL PRIVILEGES ON \`${MYSQL_DATABASE}\`.* TO '${MYSQL_USER}'@'%';
 ALTER USER 'root'@'localhost' IDENTIFIED BY '${DB_ROOT_PASSWORD}';
-FLUSH PRIVILEGES;
 EOF
+
+    touch "${MARKER}"
 fi
 
-# 4. MariaDB'yi asıl haliyle başlat, PID 1'i ona devret
 exec mariadbd --user=mysql
