@@ -1,12 +1,10 @@
 #!/bin/bash
 set -e
 
-# 1. Şifreleri secrets dosyalarından oku
 DB_PASSWORD=$(cat /run/secrets/db_password)
 WP_ADMIN_PASSWORD=$(cat /run/secrets/wp_admin_password)
 WP_USER_PASSWORD=$(cat /run/secrets/wp_user_password)
 
-# 3. WordPress kurulu değilse kur
 if [ ! -f /var/www/html/wp-config.php ]; then
 
     wp core download --allow-root
@@ -33,5 +31,4 @@ if [ ! -f /var/www/html/wp-config.php ]; then
     chown -R www-data:www-data /var/www/html
 fi
 
-# 4. php-fpm'i ön planda başlat, PID 1'i ona devret
 exec php-fpm8.2 -F
