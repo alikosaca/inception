@@ -119,8 +119,9 @@ What happens:
    `pull_policy: build` makes sure no image is pulled from Docker Hub.
 4. Compose creates the `inception` network and the two named volumes,
    then starts `mariadb`, `wordpress` and `nginx` in that order.
-5. On the first start, MariaDB creates the database and users, and
-   WordPress waits for MariaDB, then installs itself with WP-CLI.
+5. On the first start, MariaDB creates the database and users. Compose
+   waits until MariaDB's healthcheck reports it as healthy, then starts
+   WordPress, which installs itself with WP-CLI.
 
 The first build and installation take a few minutes. Follow them with:
 
@@ -155,7 +156,7 @@ make logs
         ├── wordpress/
         │   ├── Dockerfile
         │   ├── conf/www.conf           # php-fpm listens on port 9000
-        │   └── tools/setup.sh          # waits for DB, installs WP, then exec php-fpm
+        │   └── tools/setup.sh          # first-run WP install, then exec php-fpm
         └── nginx/
             ├── Dockerfile              # also generates the TLS certificate
             └── conf/inception.conf     # HTTPS server, FastCGI to wordpress:9000
@@ -224,9 +225,11 @@ php-fpm.
 
 - Containers can be removed at any time (`make down`): the data stays in
   `/home/akosaca/data`.
-- On start, `init.sh` checks whether `/var/lib/mysql/<database>` exists,
-  and `setup.sh` checks whether `/var/www/html/wp-config.php` exists.
-  If so, the installation is skipped and the existing data is used.
+- On start, `init.sh` checks for the marker file
+  `/var/lib/mysql/.inception_initialized`, which it writes only after a
+  successful setup, and `setup.sh` checks whether
+  `/var/www/html/wp-config.php` exists. If so, the installation is skipped
+  and the existing data is used.
 - Secrets are therefore only used during the **first** installation.
   Changing a secret later does not change an existing password
   (see `USER_DOC.md`).
@@ -248,7 +251,8 @@ files in their host folder, so the Makefile also deletes
 |-----------------------------------------------------------|---------------------------------------------------------------|
 | A container is not in `dc ps`                             | Its startup script failed: read `docker logs <service>`       |
 | `Bind on unix socket: No such file or directory` (mariadb)| `/run/mysqld` missing or misspelled in the Dockerfile         |
-| `HATA: MariaDB'ye 30 saniye içinde ulaşılamadı` (wordpress)| MariaDB container failed, or `DB_HOST` does not match its name |
+| `dependency failed to start: container mariadb is unhealthy` | MariaDB's setup failed: read `docker logs mariadb`         |
+| WordPress cannot reach the database                       | `DB_HOST` in `srcs/.env` does not match the MariaDB service name |
 | `Access denied for user 'wpuser'`                         | Password changed after the first install: `make re`           |
 | `Extracting a zip file requires ZipArchive`               | `php-zip` missing in the WordPress image                      |
 | `docker stop` takes 10 seconds                            | The main program is not PID 1 (missing `exec`)                |

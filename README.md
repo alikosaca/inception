@@ -69,9 +69,10 @@ folder (startup scripts).
 - **MariaDB**: `tools/init.sh` creates the database, the WordPress user and
   the root password on the first start only, then replaces itself with
   `mariadbd` using `exec`.
-- **WordPress**: `tools/setup.sh` waits for MariaDB, installs WordPress with
-  WP-CLI on the first start only (two users: an administrator and an author),
-  then replaces itself with `php-fpm8.2 -F` using `exec`.
+- **WordPress**: `tools/setup.sh` installs WordPress with WP-CLI on the
+  first start only (two users: an administrator and an author), then replaces
+  itself with `php-fpm8.2 -F` using `exec`. Compose only starts it once
+  MariaDB's healthcheck reports it as healthy.
 - **NGINX**: a self-signed certificate is generated with `openssl` at build
   time. PHP requests are forwarded to `wordpress:9000` with FastCGI.
 
@@ -81,10 +82,15 @@ folder (startup scripts).
   `php-fpm -F`). No `tail -f`, `sleep infinity` or infinite loops. This way
   `docker stop` signals reach the real program, and the `restart` policy works
   when the program crashes.
-- **First-run detection**: the startup scripts check whether the data already
-  exists in the volume, so restarting a container never reinstalls anything.
-- **Wait loops have a timeout** (30 seconds), so a container fails visibly
-  instead of hanging forever.
+- **First-run detection**: MariaDB writes a marker file
+  (`.inception_initialized`) at the end of a successful setup, and WordPress
+  checks for `wp-config.php`, so restarting a container never reinstalls
+  anything. If MariaDB's setup fails, no marker is written and the next start
+  tries again.
+- **No wait loops in the scripts**: MariaDB has a Docker healthcheck
+  (`mariadb-admin ping`), and WordPress uses `depends_on` with
+  `condition: service_healthy`, so Docker starts WordPress only when the
+  database accepts connections.
 - **Logs go to stdout/stderr** so they are visible with `docker logs`.
 - **Each container only receives the secrets it needs.**
 
