@@ -19,8 +19,7 @@ COPY conf/www.conf /etc/php/8.2/fpm/pool.d/www.conf
 COPY tools/setup.sh /usr/local/bin/setup.sh
 
 RUN chmod +x /usr/local/bin/setup.sh \
-    && mkdir -p /run/php \
-    && sed -i 's|^error_log = .*|error_log = /proc/self/fd/2|' /etc/php/8.2/fpm/php-fpm.conf
+    && mkdir -p /run/php
 
 WORKDIR /var/www/html
 
